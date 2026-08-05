@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QR Code 產生器 · JKS</title>
+<style>
+  :root {
+    --primary: #2563eb;
+    --primary-dark: #1d4ed8;
+    --cyan: #06b6d4;
+    --ink: #1e293b;
+    --muted: #64748b;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --radius: 16px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px 60px;
+  }
+  header { text-align: center; margin-bottom: 32px; }
+  header h1 {
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    background: linear-gradient(120deg, var(--primary), var(--cyan));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  header p { color: var(--muted); margin-top: 8px; font-size: 14px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    padding: 28px;
+    width: 100%;
+    max-width: 560px;
+  }
+  label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+  .input-row { display: flex; gap: 10px; }
+  input[type="text"] {
+    flex: 1;
+    padding: 13px 16px;
+    font-size: 15px;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  input[type="text"]:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+  }
+  .btn {
+    border: none;
+    border-radius: 12px;
+    padding: 13px 22px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s, background 0.2s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary {
+    background: linear-gradient(120deg, var(--primary), var(--cyan));
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+  }
+  .btn-primary:hover { box-shadow: 0 6px 16px rgba(37, 99, 235, 0.4); }
+  .opts { margin-top: 16px; display: flex; align-items: center; gap: 16px; }
+  .opts select {
+    padding: 9px 12px;
+    font-size: 14px;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    background: #fff;
+    outline: none;
+  }
+  .preview {
+    margin-top: 24px;
+    padding-top: 24px;
+    border-top: 1px dashed var(--border);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+  }
+  .preview.show { display: flex; }
+  .qr-box {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+  }
+  .qr-box img { display: block; width: 280px; height: 280px; image-rendering: pixelated; }
+  .actions { display: flex; gap: 12px; margin-top: 20px; }
+  .btn-outline {
+    background: #fff;
+    color: var(--primary);
+    border: 1.5px solid var(--primary);
+  }
+  .btn-outline:hover { background: #eff6ff; }
+  .btn-ghost { background: #f8fafc; color: var(--muted); border: 1.5px solid var(--border); }
+  .btn-ghost:hover { background: #f1f5f9; }
+  .hint { margin-top: 12px; font-size: 12px; color: var(--muted); text-align: center; }
+  .error-msg {
+    margin-top: 12px;
+    color: #dc2626;
+    font-size: 13px;
+    font-weight: 600;
+    display: none;
+  }
+  footer { margin-top: 32px; font-size: 12px; color: #94a3b8; text-align: center; }
+  footer b { color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>QR Code 產生器</h1>
+  <p>輸入網址，立即產生帶有 JKS 專屬標誌的 QR Code（PNG / SVG）</p>
+</header>
+
+<main class="card">
+  <label for="url">網址</label>
+  <div class="input-row">
+    <input type="text" id="url" placeholder="https://example.com" autocomplete="url" spellcheck="false">
+    <button class="btn btn-primary" id="generate">產生 QR Code</button>
+  </div>
+
+  <div class="opts">
+    <label style="margin:0;">輸出尺寸
+      <select id="size">
+        <option value="512">512 px</option>
+        <option value="1024" selected>1024 px（推薦）</option>
+        <option value="2048">2048 px（印刷）</option>
+      </select>
+    </label>
+    <span class="hint" style="margin:0; margin-left:auto;">容錯等級 H（中央 Logo 不影響掃描）</span>
+  </div>
+
+  <div class="error-msg" id="error"></div>
+
+  <div class="preview" id="preview">
+    <div class="qr-box">
+      <img id="qrImg" alt="QR Code">
+    </div>
+    <div class="actions">
+      <button class="btn btn-outline" id="downloadPng">下載 PNG</button>
+      <button class="btn btn-outline" id="downloadSvg">下載 SVG</button>
+      <button class="btn btn-ghost" id="newQr">重新產生</button>
+    </div>
+    <div class="hint" id="hint"></div>
+  </div>
+</main>
+
+<footer>
+  <b>JKS</b> · 完全離線執行，資料不會上傳任何伺服器
+</footer>
+
+<script src="libs/qrcode.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  const urlInput = document.getElementById('url');
+  const generateBtn = document.getElementById('generate');
+  const sizeSelect = document.getElementById('size');
+  const errorDiv = document.getElementById('error');
+  const preview = document.getElementById('preview');
+  const qrImg = document.getElementById('qrImg');
+  const hint = document.getElementById('hint');
+  const dlPng = document.getElementById('downloadPng');
+  const dlSvg = document.getElementById('downloadSvg');
+  const newBtn = document.getElementById('newQr');
+
+  const LOGO_RATIO = 0.24;        // Logo 直徑占 QR 寬度比例
+  const WHITE_PAD = 1.5;          // Logo 外白底留白（模組數）
+  const CORRECTION = 'H';         // 最高容錯，容忍中央圖示
+
+  let currentUrl = '';
+  let currentSvg = '';
+  let currentSize = 1024;
+
+  // ---------- JKS Logo ----------
+  // 中央圓形徽章：藍→青漸層底 + 白色粗體 JKS
+  function drawLogoOnCanvas(ctx, cx, cy, r) {
+    // 白色外襯圓（防干擾掃描）
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 1.18, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+
+    // 漸層底圓
+    const grad = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+    grad.addColorStop(0, '#2563eb');
+    grad.addColorStop(1, '#06b6d4');
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // JKS 文字
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 ' + Math.round(r * 1.05) + 'px -apple-system, "Segoe UI", "PingFang TC", "Microsoft JhengHei", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('JKS', cx, cy + r * 0.04);
+  }
+
+  // ---------- 產生 PNG（canvas） ----------
+  function generatePngDataUrl(text, size) {
+    const qr = buildQr(text);
+    const n = qr.getModuleCount();
+    const cell = Math.floor(size / (n + 2 * WHITE_PAD));
+    const margin = Math.floor((size - cell * n) / 2);
+    const total = cell * n + margin * 2;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = total;
+    canvas.height = total;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, total, total);
+
+    // 畫 QR 模組
+    ctx.fillStyle = '#000000';
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (qr.isDark(r, c)) {
+          ctx.fillRect(margin + c * cell, margin + r * cell, cell, cell);
+        }
+      }
+    }
+
+    // 中央 JKS Logo
+    const cx = total / 2;
+    const cy = total / 2;
+    const logoR = total * LOGO_RATIO / 2;
+    drawLogoOnCanvas(ctx, cx, cy, logoR);
+
+    return canvas.toDataURL('image/png');
+  }
+
+  // ---------- 產生 SVG（字串處理，嵌入 Logo） ----------
+  function generateSvgString(text, pixelSize) {
+    const qr = buildQr(text);
+    const n = qr.getModuleCount();
+    const cell = 10;
+    const margin = cell * WHITE_PAD;
+    const vb = cell * n + margin * 2;
+    const w = pixelSize || vb;
+    let svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + w +
+              '" viewBox="0 0 ' + vb + ' ' + vb + '" shape-rendering="crispEdges">';
+    svg += '<rect width="100%" height="100%" fill="#ffffff"/>';
+
+    // QR 模組 path
+    let d = '';
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (qr.isDark(r, c)) {
+          const x = margin + c * cell;
+          const y = margin + r * cell;
+          d += 'M' + x + ' ' + y + 'h' + cell + 'v' + cell + 'h-' + cell + 'z';
+        }
+      }
+    }
+    svg += '<path d="' + d + '" fill="#000000"/>';
+
+    // 中央 JKS Logo（SVG 原生元素，無限放大不失真；座標用 viewBox 系統）
+    const cx = vb / 2;
+    const cy = vb / 2;
+    const r = vb * LOGO_RATIO / 2;
+    svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 1.18) + '" fill="#ffffff"/>';
+    const gradId = 'jks-grad';
+    svg += '<defs><linearGradient id="' + gradId + '" x1="0" y1="0" x2="1" y2="1">' +
+           '<stop offset="0%" stop-color="#2563eb"/>' +
+           '<stop offset="100%" stop-color="#06b6d4"/>' +
+           '</linearGradient></defs>';
+    svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="url(#' + gradId + ')"/>';
+    const fontSize = Math.round(r * 1.05);
+    svg += '<text x="' + cx + '" y="' + (cy + fontSize * 0.04) + '" text-anchor="middle" dominant-baseline="central" ' +
+           'font-family="-apple-system, Segoe UI, PingFang TC, Microsoft JhengHei, Arial, sans-serif" ' +
+           'font-size="' + fontSize + '" font-weight="900" fill="#ffffff">JKS</text>';
+    svg += '</svg>';
+    return svg;
+  }
+
+  // ---------- 共用 ----------
+  function buildQr(text) {
+    const qr = qrcode(0, CORRECTION);
+    qr.addData(text);
+    qr.make();
+    return qr;
+  }
+
+  function normalizeUrl(raw) {
+    let u = raw.trim();
+    if (!u) throw new Error('請先輸入網址');
+    if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+    try {
+      new URL(u);
+    } catch (e) {
+      throw new Error('網址格式不正確，請確認後再試');
+    }
+    return u;
+  }
+
+  function download(blob, filename) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+  }
+
+  function safeFileName(url) {
+    const host = (url.split('/')[2] || 'qrcode').replace(/^www\./, '');
+    const stamp = new Date().toISOString().slice(0, 10);
+    return 'QRCode-' + host + '-' + stamp;
+  }
+
+  // ---------- 事件 ----------
+  function generate() {
+    try {
+      const url = normalizeUrl(urlInput.value);
+      currentUrl = url;
+      currentSize = parseInt(sizeSelect.value, 10);
+
+      const pngData = generatePngDataUrl(url, currentSize);
+      qrImg.src = pngData;
+      currentSvg = generateSvgString(url, currentSize);
+
+      errorDiv.style.display = 'none';
+      preview.classList.add('show');
+      hint.textContent = '已產生：' + url;
+    } catch (err) {
+      preview.classList.remove('show');
+      errorDiv.textContent = err.message;
+      errorDiv.style.display = 'block';
+    }
+  }
+
+  generateBtn.addEventListener('click', generate);
+  urlInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') generate();
+  });
+
+  dlPng.addEventListener('click', function () {
+    if (!currentUrl) return;
+    const a = document.createElement('a');
+    a.href = qrImg.src;
+    a.download = safeFileName(currentUrl) + '.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  });
+
+  dlSvg.addEventListener('click', function () {
+    if (!currentUrl) return;
+    download(new Blob([currentSvg], { type: 'image/svg+xml;charset=utf-8' }), safeFileName(currentUrl) + '.svg');
+  });
+
+  newBtn.addEventListener('click', function () {
+    preview.classList.remove('show');
+    urlInput.value = '';
+    urlInput.focus();
+  });
+})();
+</script>
+</body>
+</html>
